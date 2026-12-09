@@ -4,6 +4,6 @@
  * obligatoire et des règles de sécurité créées par supabase.sql. N'y mettez JAMAIS la clé "service_role".
  */
 window.LGS_CONFIG = {
-  url: "",   // ex. "https://abcdxyz.supabase.co"
-  key: ""    // ex. "eyJhbGciOi..." (clé anon / publishable)
+  url: "https://zodwtwyrztwzrijhhhyk.supabase.co",   // ex. "https://abcdxyz.supabase.co"
+  key: "sb_publishable_Jbn74x1iVgjr0ONsm7LRtw_l8qeMpJ5"    // ex. "eyJhbGciOi..." (clé anon / publishable)
 };

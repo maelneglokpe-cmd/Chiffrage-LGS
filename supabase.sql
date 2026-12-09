@@ -40,3 +40,7 @@ grant execute on function public.lgs_acquire(text, int) to authenticated;
 create unique index if not exists lgs_facture_no_unique
   on public.lgs_docs ((data->>'no'))
   where coll = 'factures' and coalesce(data->>'no', '') <> '';
+
+-- Droits d'accès à la table pour les utilisateurs connectés (Supabase ne les accorde pas automatiquement).
+-- Les visiteurs non connectés (rôle anon) n'ont aucun droit.
+grant select, insert, update, delete on public.lgs_docs to authenticated;
