@@ -500,6 +500,7 @@ table.t td.empty{text-align:center}
     <div class="g2">
       <button type="button" class="btn" id="pdf" hidden>Télécharger le PDF</button>
       <button type="button" class="btn ghost" id="save" hidden>Enregistrer</button>
+      <button type="button" class="btn ghost" id="logout" hidden>Déconnexion</button>
     </div>
     <div class="hint" id="pdfmsg" hidden></div>
   </div></div>
@@ -622,6 +623,8 @@ table.t td.empty{text-align:center}
 </nav>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="store.js"></script>
 <script>
 var TRADES={ev:"Espaces verts",pl:"Plomberie",ma:"Maçonnerie"};
 var CATALOG=[
@@ -704,7 +707,7 @@ var EMPTY={doc:"devis",no:"",fid:"",devisNo:"",statut:"brouillon",chst:"a_planif
   remise:"0",acompte:"30",detail:true};
 var KEY="lgs-brouillon", CKEY="lgs-entreprise", GKEY="lgs-reglages";
 var S, C=JSON.parse(JSON.stringify(C0)), CFG=JSON.parse(JSON.stringify(CFG0));
-var DB=null, DL=null, CfromDb=false, dirty=false;
+var DB=null, DL=null, MODE="local", STORE=null, CfromDb=false, dirty=false;
 var S_FIELDS=["client","tel","adresse","chantier","email","date","duree","objet","intro","notes","km","remise",
   "acompte","no","datePresta","echeance","bonCmd","acompteDeduit","siretClient","tvaClient","mesJours",
   "fourn","locmat","soustr","divers","kmcost","fg","reserve","obj"];
@@ -1083,7 +1086,7 @@ function makePdf(){
 /* ===================== Base clients ===================== */
 var CL=[],clFilter="tous",clQuery="",delArmed="",DAY=864e5;
 function clMsg(t){var el=$("cmsg");el.textContent=t;el.hidden=!t}
-function writeErr(){clMsg("Modification impossible. Vérifiez votre connexion et votre accès Contributeur.")}
+function writeErr(){clMsg("Modification impossible. Vérifiez votre connexion.")}
 function isOpen(c){return OPEN.indexOf(c.statut||"brouillon")>=0}
 function ageDays(c){return Math.floor((Date.now()-num(c.createdAt))/DAY)}
 function dueStep(c){
@@ -1506,7 +1509,7 @@ function render(){
   $("statut").innerHTML=Object.keys(STATUT).map(function(k){return opt(k,STATUT[k],S.statut)}).join("");
   $("chst").innerHTML=Object.keys(CHST).map(function(k){return opt(k,CHST[k],S.chst)}).join("");
   $("statut").hidden=fact;$("chst").hidden=fact;
-  $("saved").textContent=dirty?"Non enregistré":(DB?"Enregistré":"Brouillon local");
+  $("saved").textContent=dirty?"Non enregistré":(DB?(MODE==="local"?"Enregistré sur cet appareil":"Enregistré"):"Brouillon local");
   $("saved").className="saved"+(dirty||!DB?" off":"");
   $("factfields").hidden=!fact;
   $("prorow").style.display=S.clientPro?"":"none";
@@ -1765,12 +1768,12 @@ function renderInt(){
 function addInt(){
   var nom=$("i_nom").value.trim();
   if(!nom){$("i_msg").textContent="Indiquez au moins le nom.";return}
-  if(!DB){$("i_msg").textContent="Base partagée indisponible dans cet affichage.";return}
+  if(!DB){$("i_msg").textContent="Base de données indisponible. Rechargez la page.";return}
   var id="I"+Date.now()+Math.floor(Math.random()*1000);
   DB.doc("intervenants/"+id).set({nom:nom,role:$("i_role").value.trim(),type:$("i_type").value,
     tarif:$("i_tarif").value,unite:$("i_unite").value,tel:$("i_tel").value.trim(),createdAt:Date.now()})
     .then(function(){["i_nom","i_role","i_tarif","i_tel"].forEach(function(k){$(k).value=""});$("i_msg").textContent=nom+" ajouté."},
-          function(){$("i_msg").textContent="Enregistrement impossible. Vérifiez votre accès Contributeur."});
+          function(){$("i_msg").textContent="Enregistrement impossible. Vérifiez votre connexion."});
 }
 function renderEquipe(){
   $("costgrid").innerHTML=["ev","pl","ma"].map(function(t){
@@ -1788,8 +1791,8 @@ function renderEquipe(){
 function initDb(db){
   DB=db;
   if(!db){
-    clMsg("Base partagée indisponible dans cet affichage. Ouvrez l'appli depuis Claude en étant connecté.");
-    faMsg("Base partagée indisponible dans cet affichage.");
+    clMsg("Base de données indisponible. Rechargez la page.");
+    faMsg("Base de données indisponible. Rechargez la page.");
     render();return;
   }
   $("save").hidden=false;exState();renderExRem();
@@ -1847,7 +1850,7 @@ function renderExRem(){
 }
 function exportData(){
   exMsg("");
-  if(!DB||!DL){exMsg("Export indisponible dans cet affichage. Ouvrez l'appli depuis Claude en étant connecté.");return}
+  if(!DB||!DL){exMsg("Export indisponible. Rechargez la page.");return}
   var miss=Object.keys(LD).filter(function(k){return!LD[k]});
   if(miss.length){exMsg("Données en cours de chargement ("+miss.map(function(k){return LDNAME[k]}).join(", ")+"). Réessayez dans un instant.");return}
   var regs=0;Object.keys(RAW.factures).forEach(function(k){regs+=(RAW.factures[k].reglements||[]).length});
@@ -1873,7 +1876,7 @@ function exportData(){
 function pushCompany(){if(DB)DB.doc("config/entreprise").set(clone(C)).catch(function(){})}
 function pushCfg(){
   try{localStorage.setItem(GKEY,JSON.stringify(CFG))}catch(e){}
-  if(DB)DB.doc("config/reglages").set(clone(CFG)).catch(function(){$("eqmsg").textContent="Enregistrement impossible. Vérifiez votre accès Contributeur."});
+  if(DB)DB.doc("config/reglages").set(clone(CFG)).catch(function(){$("eqmsg").textContent="Enregistrement impossible. Vérifiez votre connexion."});
 }
 
 /* ===================== Navigation ===================== */
@@ -1952,6 +1955,7 @@ document.addEventListener("click",function(e){
   else if(d.day){calSel=d.day;renderCal()}
   else if(b.id==="calprev"||b.id==="calnext"||b.id==="omprev"||b.id==="omnext"){calM+=(b.id==="calnext"||b.id==="omnext")?1:-1;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}renderCal();renderObj()}
   else if(b.id==="pdf"){if(DL)makePdf()}
+  else if(b.id==="logout"){if(STORE&&STORE.logout)STORE.logout()}
   else if(b.id==="export"){exportData()}
   else if(b.id==="save"){if(S.doc==="facture")saveFacture(false);else saveDevis(false)}
   else if(b.id==="dup"){var q=clone(S);q.no=newNo();q.fid="";q.statut="brouillon";openDoc(q);pdfMsg("Copie créée.")}
@@ -2033,10 +2037,14 @@ function start(){
   route();
 }
 start();
-if(window.claude&&window.claude.use){
-  window.claude.use("db").then(initDb,function(){initDb(null)});
-  window.claude.use("downloads").then(function(d){DL=d;if(d)$("pdf").hidden=false;exState()},function(){});
-}else initDb(null);
+LGSStore.open().then(function(r){
+  DL=r.dl;MODE=r.mode;STORE=r;
+  if(DL)$("pdf").hidden=false;
+  if(r.logout)$("logout").hidden=false;
+  initDb(r.db);exState();
+  if(r.warn)clMsg(r.warn);
+  else if(r.mode==="local")clMsg("Mode local : les données restent sur cet appareil. Pour partager avec l'équipe, renseignez config.js (voir README).");
+},function(){initDb(null)});
 
 </script>
 </body>

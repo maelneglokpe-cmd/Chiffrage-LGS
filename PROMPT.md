@@ -27,37 +27,42 @@ et les euros. Réponds en français.
 
 ## 2. Le dépôt et l'application en service
 
-Le code tient dans un seul fichier à la racine : **`index.html`** — structure, styles,
-logique, génération du PDF, et les deux logos en base64. Aucune dépendance à installer,
-aucune étape de compilation. `README.md` décrit le dépôt, ce fichier décrit le travail.
+Fichiers à la racine : **`index.html`** (écrans, calculs, PDF, logos en base64), **`store.js`**
+(couche de données), **`config.js`** (URL et clé publique Supabase), **`supabase.sql`**
+(table, règles de sécurité, verrou de numérotation), `README.md` (mise en place), ce fichier.
+Aucune étape de compilation.
 
-L'application tourne comme artefact Claude :
-https://claude.ai/artifact/11ZzJTtUu9z53vZBwamN2y
-Slug : `0014545d-284c-4921-bd04-227958ee8196`
+L'application est servie par **GitHub Pages** depuis la branche `main`, à la racine.
+Les données sont dans **Supabase** (mode partagé) ou dans le navigateur (mode local, si
+`config.js` est vide). Aucune dépendance à Claude.
 
-**Le dépôt n'est pas le déploiement.** Committer ne met pas l'application à jour. Voir la
-section 9 pour la mise en ligne.
+**Le déploiement, c'est la branche `main`.** Fusionner met l'application en ligne. Travailler
+sur une branche, tester, puis demander la fusion.
 
 ## 3. Données
 
-Base rattachée à l'artefact, accessible par `claude.use("db")`. Capacités déclarées :
-`db` et `downloads`.
+Table unique `lgs_docs(coll, id, data jsonb, updated_at)`, réservée aux utilisateurs connectés.
+`store.js` l'expose sous l'interface historique : `db.collection(x).onSnapshot()` / `.get()`,
+`db.doc("x/y").set/update/delete/onSnapshot()` et `.acquire({holder,ttlMs})` (verrou, fonction SQL
+`lgs_acquire`). Ne pas changer cette interface sans migrer tous les appels de `index.html`.
 
-| Chemin | Contenu | Identifiant |
+| `coll/id` | Contenu | Identifiant |
 |---|---|---|
 | `clients/<no>` | devis + fiche client + statuts + relances | n° du devis |
 | `factures/<id>` | facture, règlements, snapshot entreprise | `F` + horodatage |
 | `intervenants/<id>` | fiche intervenant et tarif | `I` + horodatage |
 | `config/entreprise` | identité LGS, TVA, assurances | — |
 | `config/reglages` | prix catalogue modifiés, coûts horaires, objectifs | — |
+| `config/numerotation` | verrou court d'attribution des numéros | — |
 
-`localStorage` garde le brouillon courant et les réglages par appareil :
-`lgs-brouillon`, `lgs-entreprise`, `lgs-reglages`.
+Un index unique en base interdit deux factures de même numéro.
+`localStorage` garde le brouillon courant et les réglages par appareil : `lgs-brouillon`,
+`lgs-entreprise`, `lgs-reglages` ; et, en mode local seulement, la base elle-même (`lgs-db`).
 
 Le devis en cours n'entre dans la base qu'au clic sur **Enregistrer**, ou au
 téléchargement du PDF. Le témoin de la barre d'outils reflète cet état.
 
-L'application est partagée à l'équipe en accès Contributeur. Ne jamais casser la
+L'application est partagée à l'équipe par comptes Supabase. Ne jamais casser la
 compatibilité des enregistrements existants : `migrate()` doit continuer à rouvrir
 correctement un devis ancien.
 
@@ -181,20 +186,10 @@ la description : ce qui change pour l'utilisateur, ce qui a été testé, ce qui
 
 Ne jamais committer de clé, de jeton ni de donnée client. Le dépôt est privé et le reste.
 
-**La mise en ligne est une étape séparée.** Une session GitHub modifie `index.html` et
-s'arrête là : l'application en service n'est pas mise à jour par le commit.
-
-- Si la session dispose des outils d'artefact Claude, elle peut republier l'artefact à
-  partir du fichier, en passant la version live en `base_version`.
-- Sinon, le dire clairement dans la PR : l'utilisateur republie depuis claude.ai, ou
-  ouvre une conversation Claude avec le fichier à jour pour demander la republication.
-
-Piège connu : **un artefact public ne peut pas être republié depuis une conversation**.
-Si la publication échoue, demander à l'utilisateur de repasser le partage en privé ou en
-partage nommé, puis réessayer. Ne pas créer un nouvel artefact pour contourner : la base
-de données est attachée à celui-ci, un nouveau repartirait vide.
-
-Après chaque mise en ligne réussie, s'assurer que le dépôt porte bien la version publiée.
+**Fusionner dans `main` publie** (GitHub Pages, environ une minute). Le dépôt est public : aucune
+clé secrète, aucune donnée client, jamais la clé `service_role`. La clé `anon` de `config.js`
+est publique par conception. Après un changement de schéma de données, prévoir la migration des
+enregistrements existants (`migrate()`) : les données vivent hors du dépôt.
 
 ## 10. Reste à faire
 
@@ -219,11 +214,9 @@ Par ordre d'utilité décroissante : Le point 1 (export des données) est fait d
 
 ## 11. Ce qu'il ne faut pas proposer
 
-Héberger l'application sur GitHub Pages, sur Google Drive ou ailleurs sans backend : la
-base partagée et le téléchargement du PDF viennent de l'environnement Claude et ne
-suivent pas. L'application deviendrait un bloc-notes individuel sans PDF. La question a
-été tranchée : le dépôt sert de sauvegarde du code, le partage à l'équipe se fait depuis
-claude.ai en accès Contributeur.
+Remettre l'application dans Claude ou la déplacer hors de GitHub Pages : la décision est prise.
+Mettre la clé `service_role` dans le dépôt, ouvrir l'inscription publique sur Supabase ou
+supprimer la connexion obligatoire.
 
 Cette application n'est ni un système d'archivage à valeur probante, ni une solution de
 facturation électronique. L'archive légale d'une facture, c'est son PDF téléchargé.
